@@ -144,7 +144,7 @@ All JSON endpoints are under `/api/v1`. Success responses use `{ "success": true
 | `GET`, `PATCH`, `DELETE` | `/workspaces/:workspaceId/projects/:projectId/tasks/:taskId`             | Project member; Developers are assignment/status limited; only Admin or Manager can delete | Read, update, or delete a task.                                               |
 | `POST`                   | `/workspaces/:workspaceId/projects/:projectId/tasks/:taskId/move`        | Project member; Developer only own tasks                                                   | Move/reorder tasks with persisted ordering.                                   |
 | `GET`, `POST`            | `/workspaces/:workspaceId/projects/:projectId/tasks/:taskId/comments`    | Authorized task member                                                                     | Read or add comments; @mentions can notify teammates.                         |
-| `POST`                   | `/workspaces/:workspaceId/projects/:projectId/tasks/:taskId/attachments` | Authorized task member                                                                     | Upload one allowlisted local attachment.                                      |
+| `POST`                   | `/workspaces/:workspaceId/projects/:projectId/tasks/:taskId/attachments` | Authorized task member                                                                     | Upload one allowlisted attachment to the configured storage provider.          |
 | `GET`, `POST`            | `/workspaces/:workspaceId/projects/:projectId/messages`                  | Project member                                                                             | Read or send project chat messages.                                           |
 | `GET`                    | `/workspaces/:workspaceId/projects/:projectId/activity`                  | Project member                                                                             | Read project activity; Developer results are limited to assigned tasks.       |
 | `GET`                    | `/workspaces/:workspaceId/analytics`                                     | Admin or Manager                                                                           | Workspace-wide summary, charts, workload, overdue tasks, and recent activity. |
@@ -182,8 +182,8 @@ npm run build
 
 1. Push the repository to a Git provider and create a Render Blueprint from the root `render.yaml` (or create a Node web service with root directory `server`).
 2. Set `MONGODB_URI` to the production Atlas database and `CLIENT_URL` to the exact deployed Vercel origin. Render generates `JWT_SECRET` from the blueprint; rotate it deliberately because rotation invalidates active sessions.
-3. The blueprint configures a 1 GB persistent disk for `server/uploads`. Render persistent disks require a paid service plan; keep the disk mounted at the configured upload directory so attachments survive restarts/deploys.
-4. Wait for `/api/v1/health` to report `database: "connected"`.
+3. Set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` in Render's environment settings.
+4. The blueprint selects Cloudinary storage, so no Render disk is needed. Wait for `/api/v1/health` to report `database: "connected"`.
 
 ### Vercel client
 
@@ -192,7 +192,7 @@ npm run build
 3. Set `VITE_API_URL` to `https://<your-render-service>.onrender.com/api/v1`, `VITE_SOCKET_URL` to `https://<your-render-service>.onrender.com`, and `VITE_MAX_UPLOAD_MB` to the same limit as Render's `MAX_UPLOAD_MB`.
 4. Add the exact Vercel origin to Render's `CLIENT_URL`, redeploy the API, and test registration, login, a project board, Socket.io, and an attachment upload/download.
 
-Attachments use local disk storage. `STORAGE_DRIVER=cloud` intentionally rejects uploads until a cloud-storage provider is configured; do not use ephemeral server storage for files that must persist.
+Set `STORAGE_DRIVER=cloud` and configure the three Cloudinary credentials to persist attachments outside the server filesystem. Local development continues to use `STORAGE_DRIVER=local` unless switched to cloud mode. Uploads use in-memory buffering and the same authenticated download authorization checks in either mode.
 
 ## Design decisions
 
@@ -202,4 +202,4 @@ Attachments use local disk storage. `STORAGE_DRIVER=cloud` intentionally rejects
 - **Invites:** store only a SHA-256 token hash, expire after seven days, bind optional email, and claim atomically once.
 - **Realtime:** persistence happens before events are emitted. Room joins and file downloads re-check membership/role; former project members are removed from rooms when access changes.
 - **Ordering and access:** task order is validated and persisted by the API. Developers see and update only their assigned tasks; managers/admins manage project work.
-- **Uploads:** local development storage avoids a native/cloud SDK dependency. Production Render uses a persistent disk; `MAX_UPLOAD_MB` and a MIME/extension allowlist constrain uploads.
+- **Uploads:** Multer memory storage streams uploads to Cloudinary in cloud mode; local mode remains available for development. `MAX_UPLOAD_MB` and a MIME/extension allowlist constrain uploads.

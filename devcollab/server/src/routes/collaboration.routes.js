@@ -5,7 +5,7 @@ import { authorizeWorkspaceRoles } from '../middleware/workspaceAccess.js';
 import { authorizeProjectAccess } from '../middleware/projectAccess.js';
 import { verifyToken } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
-import { requireLocalStorage, singleAttachment } from '../config/upload.js';
+import { requireStorageConfigured, singleAttachment } from '../config/upload.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import * as taskService from '../services/task.service.js';
 
@@ -59,7 +59,7 @@ router.post(
   param('taskId').isMongoId().withMessage('Invalid task id'),
   validate,
   taskAccess,
-  requireLocalStorage,
+  requireStorageConfigured,
   singleAttachment.single('file'),
   ctrl.uploadAttachment,
 );

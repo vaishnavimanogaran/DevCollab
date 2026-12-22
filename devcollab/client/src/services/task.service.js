@@ -25,5 +25,7 @@ export const uploadAttachment = (workspaceId, projectId, taskId, file) => {
     .post(`${path(workspaceId, projectId)}/${taskId}/attachments`, formData)
     .then((response) => data(response).task);
 };
-export const downloadAttachment = (url) =>
-  api.get(url, { responseType: 'blob' }).then((response) => response.data);
+export const downloadAttachment = (url) => {
+  const endpoint = url.startsWith('/api/v1/') ? url.slice('/api/v1'.length) : url;
+  return api.get(endpoint, { responseType: 'blob' }).then((response) => response.data);
+};

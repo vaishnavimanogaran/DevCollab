@@ -1,10 +1,14 @@
+import crypto from 'node:crypto';
+import path from 'node:path';
 import Task from '../models/Task.js';
 import Comment from '../models/Comment.js';
 import Notification from '../models/Notification.js';
+import { env } from '../config/env.js';
 import { ApiError } from '../utils/ApiError.js';
 import { ROLES } from '../utils/constants.js';
 import { ensureAssigneeIsProjectMember } from './project.service.js';
 import { removeUploadedFiles } from './fileStorage.service.js';
+import { uploadBufferToCloudinary } from './cloudinaryStorage.service.js';
 
 const asId = (value) => String(value?._id ?? value);
 const POPULATE = [
@@ -142,14 +146,33 @@ export async function deleteTask(project, taskId) {
 export async function attachFileToTask(project, taskId, userId, role, file) {
   const task = await getTask(project, taskId, userId, role);
   if (!file) throw ApiError.badRequest('Choose a file to upload');
+  const originalName = file.originalname.split(/[\\/]/).pop().slice(0, 180);
+  const extension = path.extname(originalName).toLowerCase();
+  const filename = file.filename || `${crypto.randomUUID()}${extension}`;
+  let cloudinaryAsset;
+  if (env.storageDriver === 'cloud') {
+    const resourceType = file.mimetype.startsWith('image/') ? 'image' : 'raw';
+    const publicId = `devcollab/attachments/${crypto.randomUUID()}${
+      resourceType === 'raw' ? extension : ''
+    }`;
+    cloudinaryAsset = await uploadBufferToCloudinary(file.buffer, {
+      publicId,
+      resourceType,
+    });
+  }
   const attachment = {
-    filename: file.filename,
-    originalName: file.originalname.split(/[\\/]/).pop().slice(0, 180),
+    filename,
+    originalName,
     mimetype: file.mimetype,
     size: file.size,
-    url: `/api/v1/uploads/${encodeURIComponent(file.filename)}`,
+    url: `/uploads/${encodeURIComponent(filename)}`,
     uploadedBy: userId,
     uploadedAt: new Date(),
+    ...(cloudinaryAsset && {
+      publicId: cloudinaryAsset.public_id,
+      resourceType: cloudinaryAsset.resource_type,
+      format: cloudinaryAsset.format,
+    }),
   };
   task.attachments.push(attachment);
   try {

@@ -19,7 +19,10 @@ export const env = {
     .split(',')
     .map((u) => u.trim())
     .filter(Boolean),
-  // Config switch for file storage: 'local' (disk, /uploads) or 'cloud' (implement later)
+  // Config switch for file storage: 'local' (disk, /uploads) or 'cloud' (Cloudinary)
   storageDriver: process.env.STORAGE_DRIVER || 'local',
   maxUploadMb: Number(process.env.MAX_UPLOAD_MB) || 5,
+  cloudinaryCloudName: process.env.CLOUDINARY_CLOUD_NAME,
+  cloudinaryApiKey: process.env.CLOUDINARY_API_KEY,
+  cloudinaryApiSecret: process.env.CLOUDINARY_API_SECRET,
 };
